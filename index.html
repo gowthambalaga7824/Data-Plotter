@@ -149,6 +149,8 @@ main.nosb{grid-template-columns:1fr!important}main.nosb .side{display:none}
 .hsw{display:flex;gap:6px}
 .hc{width:26px;height:26px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
 .hc:hover{box-shadow:0 0 0 2px var(--ink)}
+.gh label.ck{display:flex;align-items:center;gap:4px;font-size:13px;cursor:pointer;white-space:nowrap}
+.gh input[type=checkbox]{width:auto}
 </style>
 </head>
 <body>
@@ -475,18 +477,18 @@ function delCurve(i){if(!cols[i]||!cols[i].calc)return;cols.splice(i,1);
   if(active)sel=active.sel;renderList();drawAll()}
 function setActive(g){active=g;sel=g.sel;$("active").textContent="Parameters for Graph "+g.n;applyLayout(false);renderList()}
 function addGraph(){
-  const g={n:++gid,sel:{},chart:null,drag:null,y:{1:[null,null],2:[null,null]},xsc:"linear",ysc:"linear"};
+  const g={n:++gid,sel:{},chart:null,drag:null,y:{1:[null,null],2:[null,null]},xsc:"linear",db1:false,db2:false};
   const el=document.createElement("div");el.className="box gc";g.el=el;
   const yi=(c,p)=>`<input type="number" class="${c}" step="any" placeholder="${p}" aria-label="${c}">`;
   el.innerHTML=`<div class="gh"><b>Graph ${g.n}</b>
     <span class="small">Y1</span>${yi("y1a","min")}${yi("y1b","max")}<span class="small">Y2</span>${yi("y2a","min")}${yi("y2b","max")}
-    <select class="gxs" title="X axis scale" aria-label="X axis scale"><option value="linear">X: Linear</option><option value="logarithmic">X: Log</option></select><select class="gys" title="Y axis scale" aria-label="Y axis scale"><option value="linear">Y: Linear</option><option value="logarithmic">Y: Log</option></select><button class="btn ya">Auto Y</button><button class="btn rz" title="Reset zoom: X returns to full range (X is shared by all graphs) and this graph’s Y goes back to auto">Reset zoom</button><span class="sp"></span>
+    <label class="ck" title="Logarithmic X axis"><input type="checkbox" class="gxl"> Log X</label><label class="ck" title="Show Y1 in decibels: 20·log10(|value|)"><input type="checkbox" class="gd1"> dB Y1</label><label class="ck" title="Show Y2 in decibels: 20·log10(|value|)"><input type="checkbox" class="gd2"> dB Y2</label><button class="btn ya">Auto Y</button><button class="btn rz" title="Reset zoom: X returns to full range (X is shared by all graphs) and this graph’s Y goes back to auto">Reset zoom</button><span class="sp"></span>
     <button class="btn sv" data-t="png">PNG</button><button class="btn sv" data-t="jpeg">JPEG</button><button class="btn sv" data-t="csv">CSV</button><button class="btn fsb" title="Full screen">⛶ Full screen</button></div>
     <div class="cw"><canvas></canvas><div class="em">Tick parameters on the left to plot them here.</div></div>`;
   g.cv=el.querySelector("canvas");g.cv._g=g;g.em=el.querySelector(".em");
   el.onclick=()=>{if(active!==g)setActive(g)};
   [["y1a",1,0],["y1b",1,1],["y2a",2,0],["y2b",2,1]].forEach(([c,a,k])=>el.querySelector("."+c).onchange=e=>{const v=e.target.value;g.y[a][k]=v===""?null:parseFloat(v);drawGraph(g)});
-  el.querySelector(".gxs").onchange=e=>{g.xsc=e.target.value;drawGraph(g)};el.querySelector(".gys").onchange=e=>{g.ysc=e.target.value;drawGraph(g)};
+  el.querySelector(".gxl").onchange=e=>{g.xsc=e.target.checked?"logarithmic":"linear";drawGraph(g)};el.querySelector(".gd1").onchange=e=>{g.db1=e.target.checked;drawGraph(g)};el.querySelector(".gd2").onchange=e=>{g.db2=e.target.checked;drawGraph(g)};
   el.querySelector(".rz").onclick=()=>{g.y={1:[null,null],2:[null,null]};el.querySelectorAll(".gh input").forEach(i=>i.value="");resetX()};
   el.querySelector(".ya").onclick=()=>{el.querySelectorAll(".gh input").forEach(i=>i.value="");g.y={1:[null,null],2:[null,null]};drawGraph(g)};
   el.querySelectorAll(".sv").forEach(b=>b.onclick=()=>save(g,b.dataset.t));
@@ -506,16 +508,14 @@ function drawGraph(g){
   const X=xs(),ink=css("--ink"),mute=css("--mute"),grid=css("--grid"),lo=zmin,hi=zmax;
   const names={1:[],2:[]},rng={1:[Infinity,-Infinity],2:[Infinity,-Infinity]},pmn={1:Infinity,2:Infinity};let pxm=Infinity;
   const ds=ids.map(i=>{
-    const c=cols[i],a=g.sel[i].axis,col=g.sel[i].color||c.color;names[a].push(c.name);const pts=[];
-    for(let k=0;k<N;k++){const x=X[k],y=c.vals[k];if(x==null||y==null)continue;pts.push({x,y,k});if(x>0&&x<pxm)pxm=x;
+    const c=cols[i],a=g.sel[i].axis,col=g.sel[i].color||c.color,db=a===1?g.db1:g.db2;names[a].push(c.name);const pts=[];
+    for(let k=0;k<N;k++){const x=X[k],y0=c.vals[k];if(x==null||y0==null)continue;let y=y0;if(db){if(y0===0)continue;y=20*Math.log10(Math.abs(y0))}pts.push({x,y,k});if(x>0&&x<pxm)pxm=x;
       if((lo==null||x>=lo)&&(hi==null||x<=hi)){if(y>0&&y<pmn[a])pmn[a]=y;if(y<rng[a][0])rng[a][0]=y;if(y>rng[a][1])rng[a][1]=y}}
     return{_i:i,label:c.name,data:pts,...styleProps(g.sel[i],col,1.6),yAxisID:"y"+a,pointRadius:pts.length>400?0:2.5,pointHoverRadius:4,tension:0,spanGaps:true,...(errMode?{showLine:false,pointRadius:3.5,pointHoverRadius:7}:{})}
   });
-  const ax=(a,pos)=>{if(!names[a].length)return{display:false};const[mn,mx]=rng[a],u=g.y[a],lgy=g.ysc==="logarithmic";let mi,ma;
-    if(lgy){const pm=pmn[a];mi=u[0]>0?u[0]:isFinite(pm)?pm*.8:undefined;ma=u[1]??(mx>0?mx*1.25:undefined)}
-    else{const p=(mx-mn||Math.abs(mx)||1)*.06;mi=u[0]??(isFinite(mn)?mn-p:undefined);ma=u[1]??(isFinite(mx)?mx+p:undefined)}
-    return{type:g.ysc,position:pos,min:mi,max:ma,grid:{color:a===1?grid:"transparent"},
-      ticks:{color:mute},title:{display:true,text:names[a].join(", "),color:ink,font:{weight:"600"}}}};
+  const ax=(a,pos)=>{if(!names[a].length)return{display:false};const[mn,mx]=rng[a],u=g.y[a],p=(mx-mn||Math.abs(mx)||1)*.06,mi=u[0]??(isFinite(mn)?mn-p:undefined),ma=u[1]??(isFinite(mx)?mx+p:undefined);
+    return{type:"linear",position:pos,min:mi,max:ma,grid:{color:a===1?grid:"transparent"},
+      ticks:{color:mute},title:{display:true,text:names[a].join(", ")+((a===1?g.db1:g.db2)?" (dB)":""),color:ink,font:{weight:"600"}}}};
   g.chart=new Chart(g.cv,{type:"line",data:{datasets:ds},plugins:[selPlugin],
     options:{responsive:true,maintainAspectRatio:false,animation:false,normalized:true,
       interaction:{mode:"nearest",axis:"x",intersect:false},

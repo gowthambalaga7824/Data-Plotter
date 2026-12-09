@@ -1,15 +1,15 @@
 {
-  "name": "field-data-plotter",
-  "productName": "Field Data Plotter",
-  "version": "1.0.0",
-  "description": "Field Data Plotter",
+  "name": "data-plotter",
+  "productName": "Data Plotter",
+  "version": "1.0.2",
+  "description": "Data Plotter",
   "author": "Me",
   "main": "main.js",
   "devDependencies": { "electron": "31.7.7", "electron-builder": "24.13.3" },
   "build": {
-    "appId": "com.example.fielddataplotter",
+    "appId": "com.example.dataplotter",
     "files": ["index.html", "main.js", "icon.png", "lib/**"],
     "win": { "target": "portable", "icon": "icon.png" },
-    "portable": { "artifactName": "FieldDataPlotter.exe" }
+    "portable": { "artifactName": "DataPlotter.exe" }
   }
 }
