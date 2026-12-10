@@ -158,7 +158,7 @@ main.nosb{grid-template-columns:1fr!important}main.nosb .side{display:none}
   <h1>Data Plotter</h1>
   <span class="small" id="info">No data loaded</span>
   <span class="sp"></span>
-  <span class="seg" id="thm" role="group" aria-label="Theme"><button data-th="light" title="Light theme">☀ Light</button><button data-th="dark" title="Dark theme">🌙 Dark</button></span><button class="btn" id="sbtn">Hide side panel</button><button class="btn" id="sample">Try sample data</button>
+  <button class="btn" id="homebtn" title="Clear everything and go back to the start screen">⌂ Home</button><span class="seg" id="thm" role="group" aria-label="Theme"><button data-th="light" title="Light theme">☀ Light</button><button data-th="dark" title="Dark theme">🌙 Dark</button></span><button class="btn" id="sbtn">Hide side panel</button><button class="btn" id="sample">Try sample data</button>
   </header>
 <main>
   <section class="side"><div id="split" title="Drag to resize the side panel (double-click to reset)"></div>
@@ -345,13 +345,14 @@ let errMode=false,metaRows=null,metaNames=[];
 function wrapTxt(t,n){const o=[];let l="";String(t).split(/\s+/).forEach(w=>{if(l&&(l+" "+w).length>n){o.push(l);l=w}else l=l?l+" "+w:w});if(l)o.push(l);return o}
 function errTip(items){if(!errMode||!metaRows||!items.length)return[];const it=items[0],r=metaRows[it.raw&&it.raw.k];if(!r)return[];const out=[];
   metaNames.forEach((nm,i)=>{if(nm===it.dataset.label)return;const v=r[i];if(v==null||String(v).trim()==="")return;wrapTxt(nm+": "+v,60).forEach(l=>out.push(l))});return out}
+let hdrAuto=false;
 function useSheet(){
   const ws=wb.Sheets[$("sheet").value];calcFormulas(ws);trimRef(ws);
   const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
   let h=Math.max(1,parseInt($("hdr").value)||1)-1;
   const hsm=$("dtype").value!=="normal",errm=$("dtype").value==="errlog";
   let c0=0,c1=null,run=null;
-  if(hsm){const t=findTable(aoa);let d=-1;if(t){d=t.h;c0=t.c0;c1=t.c1;run=t.run}else d=hsHeader(aoa);if(d>=0){h=d;$("hdr").value=d+1}hsShow(aoa,h)}else $("hsinfo").innerHTML="";
+  if(hsm){const t=findTable(aoa);let d=-1;if(t){d=t.h;c0=t.c0;c1=t.c1;run=t.run}else d=hsHeader(aoa);if(d>=0){h=d;$("hdr").value=d+1;hdrAuto=true}hsShow(aoa,h)}else $("hsinfo").innerHTML="";
   let head=aoa[h]||[],body=run!=null?aoa.slice(h+1,h+1+run):aoa.slice(h+1);
   if(c1!=null){head=head.slice(c0,c1+1);body=body.map(r=>(r||[]).slice(c0,c1+1))}
   const hasData=errm?(v=>v!=null&&String(v).trim()!==""):(v=>num(v)!==null);
@@ -561,16 +562,17 @@ $("gx").onchange=e=>{xi=+e.target.value;zmin=zmax=null;drawAll()};
 $("zapply").onclick=()=>zoomX(parseFloat($("zf").value),parseFloat($("zt").value));
 $("zreset").onclick=resetX;
 $("sheet").onchange=useSheet;
-$("hdr").onchange=()=>wb&&useSheet();
+$("hdr").onchange=()=>{hdrAuto=false;if(wb)useSheet()};
 $("q").oninput=renderList;
 $("drop").onclick=()=>$("file").click();
 $("drop").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")$("file").click()};
-$("file").onchange=e=>readFile(e.target.files[0]);
+$("file").onchange=e=>{const f=e.target.files[0];e.target.value="";readFile(f)};
 ["dragover","dragenter"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.add("over")}));
 ["dragleave","drop"].forEach(t=>$("drop").addEventListener(t,e=>{e.preventDefault();$("drop").classList.remove("over")}));
 $("drop").addEventListener("drop",e=>readFile(e.dataTransfer.files[0]));
-function readFile(f){if(!f)return;const r=new FileReader();r.onload=e=>loadBuf(e.target.result,f.name);r.readAsArrayBuffer(f)}
+function readFile(f){if(!f)return;if(hdrAuto){$("hdr").value=1;hdrAuto=false}const r=new FileReader();r.onload=e=>loadBuf(e.target.result,f.name);r.readAsArrayBuffer(f)}
 $("sample").onclick=()=>{
+  $("dtype").value="normal";$("hsbox").hidden=true;$("hsinfo").innerHTML="";$("hdr").value=1;hdrAuto=false;
   const rows=[["Depth (m)","Pressure (psi)","Temperature (C)","Flow rate (bbl/d)","Vibration (mm/s)"]];
   for(let i=0;i<500;i++)rows.push([+(1000+i*2).toFixed(1),+(2000+i*1.8+Math.sin(i/20)*40+Math.random()*10).toFixed(2),+(30+i*.05+Math.random()*.6).toFixed(2),+(800+Math.sin(i/35)*120+Math.random()*25).toFixed(1),+(2+Math.abs(Math.sin(i/9))*3+Math.random()).toFixed(2)]);
   const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),"Field data");
@@ -748,6 +750,14 @@ $("dtw").onclick=e=>{const tr=e.target.closest("tbody tr");if(tr)rowMenu(e,tr)};
 $("dtx").onclick=()=>{$("dtab").hidden=true};
 $("dtcsv").onclick=()=>dlBlob(new Blob([tblText(",")],{type:"text/csv"}),"zoomed_data.csv");
 $("dtcopy").onclick=async()=>{const ok=await copyText(tblText("\t"));$("dtt").textContent=ok?"Copied. Paste it into Excel.":"Couldn’t copy automatically. Use Download CSV instead."};
+/* ---------- Home: reset everything ---------- */
+function goHome(){
+  wb=null;cols=[];N=0;errMode=false;metaRows=null;metaNames=[];HL.clear();
+  $("hdr").value=1;hdrAuto=false;$("dtype").value="normal";$("hsbox").hidden=true;$("hsinfo").innerHTML="";
+  $("sheet").innerHTML="";$("file").value="";$("q").value="";$("info").textContent="No data loaded";
+  $("p1").value="";$("p2").value="";$("pdt").value=1;$("pdu").value="1";$("pres").textContent="Enter two data point numbers and the sampling time.";
+  layoutId="tabs";resetGraphs();renderList();$("dtab").hidden=true;window.scrollTo(0,0)}
+$("homebtn").onclick=goHome;
 resetGraphs();
 </script>
 </body>
